@@ -9,11 +9,48 @@ from groq import Groq
 # ---- Page Configuration ----
 st.set_page_config(page_title="City Care Clinic", page_icon="🏥", layout="centered")
 
+# ---- Custom CSS for matching Colab Custom UI design ----
+st.markdown("""
+<style>
+    /* Hide default Streamlit header & padding */
+    #MainMenu {visibility: hidden;}
+    footer {visibility: hidden;}
+    .block-container {padding-top: 1rem; padding-bottom: 1rem; max-width: 760px !important;}
+
+    /* Colab Header Gradient Styling */
+    .clinic-header {
+        background: linear-gradient(90deg, #0b2a6f, #5b2bb5);
+        color: white;
+        padding: 16px 20px;
+        border-radius: 12px 12px 0 0;
+        font-family: 'Source Sans Pro', sans-serif;
+        font-weight: 600;
+        font-size: 18px;
+        margin-bottom: 12px;
+    }
+    .clinic-sub-header {
+        font-weight: 400;
+        font-size: 12px;
+        opacity: 0.85;
+        display: block;
+        margin-top: 4px;
+    }
+</style>
+""", unsafe_allow_html=True)
+
+# ---- Header HTML ----
+st.markdown("""
+<div class='clinic-header'>
+    🏥 City Care Clinic
+    <span class='clinic-sub-header'>&nbsp;· Appointment Assistant · I do not give medical advice</span>
+</div>
+""", unsafe_allow_html=True)
+
 # ---- Constants ----
 CLINIC_NAME = "City Care Clinic"
 EMERGENCY_NUMBERS = "Edhi 115 / Rescue 1122"
 WELCOME_MESSAGE = f"Assalam-o-alaikum! Main **{CLINIC_NAME}** ka appointment assistant hoon. Aap kab appointment chahte hain? (jaise: next week after 3 pm)"
-MODELS = ["llama-3.3-70b-versatile", "llama3-70b-8192"]
+MODELS = ["llama-3.3-70b-specdec", "llama-3.1-70b-versatile"]
 
 # ---- Credentials Setup ----
 GROQ_API_KEY = st.secrets.get("GROQ_API_KEY") or os.environ.get("GROQ_API_KEY")
@@ -213,21 +250,38 @@ class ClinicAgent:
         except Exception as e:
             return f"Technical problem ({e}). Please try again."
 
-# ---- Streamlit UI ----
-st.markdown(f"# 🏥 {CLINIC_NAME} Assistant")
-st.write("Real-time Clinic Booking Assistant backed by Groq LLM.")
-
+# ---- Session Initialization ----
 if "agent" not in st.session_state:
     st.session_state.agent = ClinicAgent()
     st.session_state.messages = [{"role": "assistant", "content": WELCOME_MESSAGE, "emergency": False}]
+    st.session_state.chip_input = None
 
-# Render chat history
+# ---- Handle Chip Input Submission ----
+if st.session_state.chip_input:
+    query = st.session_state.chip_input
+    st.session_state.chip_input = None  # Reset state
+    st.session_state.messages.append({"role": "user", "content": query})
+    reply = st.session_state.agent.run_turn(query)
+    is_emergency = st.session_state.agent.last_emergency
+    st.session_state.messages.append({"role": "assistant", "content": reply, "emergency": is_emergency})
+
+# ---- Render Chat Messages ----
 for msg in st.session_state.messages:
     avatar = "🚨" if msg.get("emergency") else ("🤖" if msg["role"] == "assistant" else "🧑")
     with st.chat_message(msg["role"], avatar=avatar):
-        st.write(msg["content"])
+        st.markdown(msg["content"])
 
-# User input
+# ---- Interactive Quick-Reply Chips (Buttons) ----
+st.write("")  # Spacer
+chips = ["Next week after 3 pm", "Next week morning", "Yes, book it", "No, show other options"]
+cols = st.columns(len(chips))
+for i, chip_text in enumerate(chips):
+    with cols[i]:
+        if st.button(chip_text, key=f"chip_{i}"):
+            st.session_state.chip_input = chip_text
+            st.rerun()
+
+# ---- Main User Input ----
 if user_query := st.chat_input("Apna message likhein..."):
     st.session_state.messages.append({"role": "user", "content": user_query})
     with st.chat_message("user", avatar="🧑"):
@@ -242,7 +296,7 @@ if user_query := st.chat_input("Apna message likhein..."):
             if is_emergency:
                 st.rerun()
 
-# Reset Button
+# ---- Reset Side Menu Button ----
 if st.sidebar.button("🔄 New Chat"):
     st.session_state.agent = ClinicAgent()
     st.session_state.messages = [{"role": "assistant", "content": WELCOME_MESSAGE, "emergency": False}]
