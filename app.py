@@ -50,7 +50,8 @@ st.markdown("""
 CLINIC_NAME = "City Care Clinic"
 EMERGENCY_NUMBERS = "Edhi 115 / Rescue 1122"
 WELCOME_MESSAGE = f"Assalam-o-alaikum! Main **{CLINIC_NAME}** ka appointment assistant hoon. Aap kab appointment chahte hain? (jaise: next week after 3 pm)"
-MODELS = ["llama-3.3-70b-specdec", "llama-3.1-70b-versatile"]
+# Use currently active Groq models
+MODELS = ["llama-3.3-70b-specdec", "llama-3.3-70b-versatile"]
 
 # ---- Credentials Setup ----
 GROQ_API_KEY = st.secrets.get("GROQ_API_KEY") or os.environ.get("GROQ_API_KEY")
